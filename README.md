@@ -12,6 +12,30 @@ Note: the integration is beta because some features are still missing. You can f
 - http-option - disabling HTTP
 - external-tls provisioning using HTTP-01 challenges is limited to 64 certs by the Gateway API
 
+## System-internal TLS
+
+When Serving sends traffic to the HTTPS port of a Revision Service, the
+Gateway needs a CA bundle and a hostname to verify the Activator or Queue
+Proxy certificate. With `system-internal-tls: Enabled` in `config-network`,
+`net-gateway-api` can manage a `BackendTLSPolicy` for each such Service.
+
+Set `system-internal-tls-ca-configmap` in `config-gateway` to the name of
+a ConfigMap, for example `system-trust`. The cluster administrator supplies
+the same named ConfigMap in each backend namespace, with the trusted CA
+bundle in `ca.crt`. Restrict writes to these ConfigMaps to trusted identities.
+
+The controller watches the v1 `BackendTLSPolicy` resource even when the key
+is unset, so the cluster needs the Gateway API 1.4 CRDs or later. To use
+this feature, the Gateway must support port-specific policy targets. It
+verifies `data-plane.knative.dev` on the `https` port only.
+
+Leave the key unset to manage policies externally. When management is
+enabled, the controller reports conflicting policies without adopting them.
+Removing the key stops policy creation and CA updates. New Ingresses that
+use the same HTTPS backend still share its existing managed policy. The
+controller releases that policy once the last HTTPRoute stops referencing
+the backend, including probe traffic, and the updated routes pass their probes.
+
 ## KIngress Conformance Tests
 
 We run our Knative Ingress Conformance tests and are tracking support by different implementations here:

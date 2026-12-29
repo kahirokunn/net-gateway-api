@@ -24,6 +24,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/sets"
+	"k8s.io/apimachinery/pkg/util/validation"
 	"knative.dev/pkg/configmap"
 	"sigs.k8s.io/gateway-api/pkg/features"
 	"sigs.k8s.io/yaml"
@@ -33,8 +34,9 @@ const (
 	// GatewayConfigName is the config map name for the gateway configuration.
 	GatewayConfigName = "config-gateway"
 
-	externalGatewaysKey = "external-gateways"
-	localGatewaysKey    = "local-gateways"
+	systemInternalTLSCAConfigMapKey = "system-internal-tls-ca-configmap"
+	externalGatewaysKey             = "external-gateways"
+	localGatewaysKey                = "local-gateways"
 )
 
 func defaultExternalGateways() []Gateway {
@@ -73,8 +75,10 @@ func defaultLocalGateways() []Gateway {
 
 // GatewayPlugin specifies which Gateways are used for external/local traffic
 type GatewayPlugin struct {
-	ExternalGateways []Gateway
-	LocalGateways    []Gateway
+	// SystemInternalTLSCAConfigMap names the trust bundle in each backend namespace.
+	SystemInternalTLSCAConfigMap string
+	ExternalGateways             []Gateway
+	LocalGateways                []Gateway
 }
 
 func (g *GatewayPlugin) ExternalGateway() Gateway {
@@ -102,6 +106,13 @@ func FromConfigMap(cm *corev1.ConfigMap) (*GatewayPlugin, error) {
 		err    error
 		config = &GatewayPlugin{}
 	)
+
+	if name := cm.Data[systemInternalTLSCAConfigMapKey]; name != "" {
+		if errs := validation.IsDNS1123Subdomain(name); len(errs) > 0 {
+			return nil, fmt.Errorf("invalid %s: %s", systemInternalTLSCAConfigMapKey, strings.Join(errs, "; "))
+		}
+		config.SystemInternalTLSCAConfigMap = name
+	}
 
 	if data, ok := cm.Data[externalGatewaysKey]; ok {
 		config.ExternalGateways, err = parseGatewayConfig(data)

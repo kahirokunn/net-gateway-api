@@ -31,8 +31,12 @@ func TestFromConfigMap(t *testing.T) {
 		t.Error("FromConfigMap(actual) =", err)
 	}
 
-	if _, err := FromConfigMap(example); err != nil {
-		t.Error("FromConfigMap(example) =", err)
+	plugin, err := FromConfigMap(example)
+	if err != nil {
+		t.Fatal("FromConfigMap(example) =", err)
+	}
+	if got, want := plugin.SystemInternalTLSCAConfigMap, example.Data[systemInternalTLSCAConfigMapKey]; got != want {
+		t.Errorf("CA ConfigMap = %q, want %q", got, want)
 	}
 }
 
@@ -42,6 +46,10 @@ func TestFromConfigMapErrors(t *testing.T) {
 		data map[string]string
 		want string
 	}{{
+		name: "CA ConfigMap must be a local name",
+		data: map[string]string{systemInternalTLSCAConfigMapKey: "other-namespace/bundle"},
+		want: "invalid system-internal-tls-ca-configmap",
+	}, {
 		name: "external-gateways bad yaml",
 		data: map[string]string{
 			"external-gateways": `{`,

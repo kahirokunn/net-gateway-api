@@ -34,6 +34,7 @@ import (
 	"knative.dev/pkg/reconciler"
 
 	gwapiclient "knative.dev/net-gateway-api/pkg/client/injection/client"
+	backendtlspolicyinformer "knative.dev/net-gateway-api/pkg/client/injection/informers/apis/v1/backendtlspolicy"
 	gatewayinformer "knative.dev/net-gateway-api/pkg/client/injection/informers/apis/v1/gateway"
 	httprouteinformer "knative.dev/net-gateway-api/pkg/client/injection/informers/apis/v1/httproute"
 	referencegrantinformer "knative.dev/net-gateway-api/pkg/client/injection/informers/apis/v1beta1/referencegrant"
@@ -55,6 +56,7 @@ func NewController(
 	logger := logging.FromContext(ctx)
 
 	ingressInformer := ingressinformer.Get(ctx)
+	policyInformer := backendtlspolicyinformer.Get(ctx)
 	httprouteInformer := httprouteinformer.Get(ctx)
 	referenceGrantInformer := referencegrantinformer.Get(ctx)
 	gatewayInformer := gatewayinformer.Get(ctx)
@@ -62,10 +64,11 @@ func NewController(
 	podInformer := podinformer.Get(ctx)
 
 	c := &Reconciler{
-		gwapiclient:          gwapiclient.Get(ctx),
-		httprouteLister:      httprouteInformer.Lister(),
-		referenceGrantLister: referenceGrantInformer.Lister(),
-		gatewayLister:        gatewayInformer.Lister(),
+		gwapiclient:            gwapiclient.Get(ctx),
+		backendTLSPolicyLister: policyInformer.Lister(),
+		httprouteLister:        httprouteInformer.Lister(),
+		referenceGrantLister:   referenceGrantInformer.Lister(),
+		gatewayLister:          gatewayInformer.Lister(),
 	}
 
 	filterFunc := reconciler.AnnotationFilterFunc(networking.IngressClassAnnotationKey, gatewayAPIIngressClassName, false)
@@ -94,6 +97,9 @@ func NewController(
 
 	ingressInformer.Informer().AddEventHandler(ingressHandler)
 
+	policyInformer.Informer().AddEventHandler(controller.HandleAll(func(obj interface{}) {
+		enqueuePolicyOwners(obj, impl.EnqueueKey)
+	}))
 	httprouteInformer.Informer().AddEventHandler(cache.FilteringResourceEventHandler{
 		FilterFunc: filterFunc,
 		Handler:    controller.HandleAll(impl.EnqueueControllerOf),

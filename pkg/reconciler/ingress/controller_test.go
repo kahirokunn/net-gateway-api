@@ -26,6 +26,7 @@ import (
 	"knative.dev/pkg/configmap"
 	"knative.dev/pkg/system"
 
+	_ "knative.dev/net-gateway-api/pkg/client/injection/informers/apis/v1/backendtlspolicy/fake"
 	_ "knative.dev/net-gateway-api/pkg/client/injection/informers/apis/v1/gateway/fake"
 	_ "knative.dev/net-gateway-api/pkg/client/injection/informers/apis/v1/httproute/fake"
 	_ "knative.dev/net-gateway-api/pkg/client/injection/informers/apis/v1beta1/referencegrant/fake"
